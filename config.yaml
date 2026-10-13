@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# BirchMice / DeepFaune batch pipeline - configuration
+# All paths are Windows paths; use forward slashes or single-quoted strings.
+# ---------------------------------------------------------------------------
+
+# Folder with the DeepFaune source code (detectTools.py, classifTools.py ...)
+deepfaune_dir: 'C:/Users/au784040/Documents_C/deepfaune'
+
+# Folder holding the DeepFaune / MegaDetector weights (*.pt).
+# Leave empty ('') if the .pt files are inside deepfaune_dir (DeepFaune default).
+# The weights are only read, never modified.
+#   deepfaune-yolov8s_960.pt
+#   md_v1000.0.0-sorrel.pt
+#   deepfaune-vit_large_patch16_dinov3.lvd1689m.pt
+#   deepfaune-vit_large_patch16_dinov3.lvd1689m-bird_head.pt
+weights_dir: 'C:/Users/au784040/AppData/Local/Programs/DeepFaune'   # your GUI install (has the v1.5 .pt files)
+
+# Full path to exiftool.exe (Windows build from https://exiftool.org)
+exiftool: 'C:/Users/au784040/Documents_C/exiftool-13.32_64/exiftool.exe'
+
+# Input: the list of all image paths (one per line; UTF-8 or UTF-16)
+file_list: 'C:/Users/au784040/Documents_C/BirchMice/data/file_list_utf8.txt'
+
+# Optional prefix remapping if the drive letter / share has changed since the
+# file list was made, e.g. {'Z:\': '\\\\server\\share\\'}
+path_remap: {}
+
+# Where all outputs go (manifest, per-folder results, final tables, logs)
+output_dir: 'C:/Users/au784040/Documents_C/BirchMice/output'
+
+# ---------------- model settings (defaults = your DeepFaune GUI settings) ----
+detector: 'DFbsMDS'          # DF | MDS | DFbsMDS (DF + MegaDetector backstop) | DFMDS (ensemble) | MDR
+# Optional: override the detector confidence thresholds (DeepFaune defaults:
+# DF 0.6, MDS 0.5). null = keep DeepFaune defaults.
+det_conf_df: null
+det_conf_md: null
+# Boxes down to this confidence are also saved (flagged above_threshold = False). They are
+# not classified and not counted, but let you tune the empty/animal filter later without
+# re-running. Set to null to store only DeepFaune's own boxes.
+det_conf_floor: 0.2
+# In aggregate.py: a sequence without regular boxes but with a weak animal box >= this
+# value gets thin_class 'possible_animal' instead of 'empty'. Re-run aggregate.py to change.
+possible_animal_conf: 0.3
+bird_classification: true     # use the bird head (passerine, corvid, ...)
+classif_threshold: 0.8        # GUI default; below this a class becomes 'undefined'
+forbidden_classes: []         # english DeepFaune class names never to predict, e.g. ['ibex', 'chamois']
+language: 'en'
+
+# ---------------- performance ------------------------------------------------
+device: 'cpu'                 # cpu | cuda | auto
+torch_threads: 0              # 0 = let torch decide (all physical cores)
+classif_batch_size: 8         # crops per classifier forward pass
+prefetch_threads: 3           # background threads reading images from the network drive
+
+# ---------------- sequences --------------------------------------------------
+# Primary grouping uses the Reconyx 'Sequence' tag ("1 of 5" ...). These gaps
+# are only safety nets / fallbacks.
+seq_maxgap_with_reconyx: 120  # s; split even inside "n of 5" if gap is larger
+seq_maxlag_fallback: 10       # s; DeepFaune GUI default when no sequence tag exists
+
+# ---------------- metadata ---------------------------------------------------
+# Camera clocks: timezone unknown/mixed -> raw camera time is kept as is.
+# A per-deployment 'utc_offset_hours' column in deployments.csv (filled in by
+# you) is used to compute UTC times; this is the fallback when it is empty.
+default_utc_offset_hours: null
+save_full_exif_json: true     # also keep the complete ExifTool dump per folder (gzipped)
+save_embeddings: true         # save 1024-d DINOv3 embedding per animal crop (for a later species head)

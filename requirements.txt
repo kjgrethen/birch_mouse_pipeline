@@ -1,0 +1,15 @@
+# Same library versions as the DeepFaune 1.5 GUI install (Python 3.13, torch 2.9 CPU).
+# CPU-only PyTorch: install first with
+#   pip install torch==2.9.0 torchvision==0.24.0 --index-url https://download.pytorch.org/whl/cpu
+ultralytics==8.3.218
+timm==1.0.29          # needs vit_large_patch16_dinov3 (DeepFaune 1.5)
+yolov5
+opencv-python
+pillow
+numpy
+pandas
+pyarrow
+pyyaml
+hachoir               # imported by DeepFaune's fileManager
+dill                  # the MegaDetector v1000 checkpoints are pickled with dill
+setuptools<81         # yolov5 still imports pkg_resources
