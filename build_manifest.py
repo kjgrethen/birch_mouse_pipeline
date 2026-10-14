@@ -13,7 +13,7 @@ import codecs
 
 import pandas as pd
 
-from common import folder_id, load_config, parse_image_path, remap, setup_logging
+from common import folder_id, load_config, load_species_lookup, parse_image_path, remap, setup_logging
 
 
 def read_file_list(path):
@@ -37,11 +37,12 @@ def main():
     cfg = load_config(args.config)
     log = setup_logging(cfg, "manifest")
 
+    lookup = load_species_lookup(cfg)   # species_helper.csv -> manual species codes in file names
     # folder-level info is parsed once per folder (keeps memory low for 4M paths)
     folder_info = {}
     paths, fkeys, fnames, renamed, lraw, lsp = [], [], [], [], [], []
     for i, p in enumerate(read_file_list(cfg["file_list"])):
-        d = parse_image_path(p)          # metadata from the path as written in the list
+        d = parse_image_path(p, lookup)  # metadata from the path as written in the list
         p = remap(p, cfg)                # path actually used for reading
         if d["folder"] not in folder_info:
             folder_info[d["folder"]] = {k: d[k] for k in

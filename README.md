@@ -76,10 +76,10 @@ python aggregate.py --year 2017
   label), top-2 classes, and `species_final` (an `undefined` box takes a
   confident sequence label; flagged in `relabelled_by_sequence`).
 - `images_<year>.parquet`: every image with all EXIF fields, box counts, `max_weak_animal_conf` and the image-level label.
-- `validation_labelled_<year>.csv`: renamed copies with a manual species in the file
-  name (e.g. `Nørresø_RCNX0002_Microtus.JPG`). Each is matched to its original image
-  through camera serial + timestamp + sequence position, with the original's
-  prediction and filter class next to it.
+- `validation_labelled_<year>.csv`: every image with a manual species in its file name. It has the
+  expected DeepFaune category (from `species_helper.csv`), the image's own label, and its sequence
+  (its own, or that of the original for duplicate copies). There are three flags:
+  `image_category_correct`, `sequence_category_correct` and `kept_by_filter` (sequence not `empty`).
 - Per folder (`per_folder/`): raw logits and **DINOv3 embeddings** for each animal
   box (`arrays.npz`). These are the input features for a future micromammal
   classifier. The full ExifTool dump is there too.
@@ -98,11 +98,17 @@ dets <- read_parquet("final/detections_2023.parquet")
   regular results are identical to DeepFaune's.
 - **Sequences:** grouped by the Reconyx `Sequence` tag ("1 of 5" … "5 of 5") and
   `EventNumber`, with time gaps as a safety net and a fallback.
-- **Renamed copies:** any file not named `RCNX####.JPG` / `IMG_####.JPG` (about 4,100 files)
-  is a manual-review copy or a non-camera picture (`Oversigtskort.jpg`). These are
-  processed, but kept out of sequences and counts. Species codes are parsed from the
-  name (`Sbet`, `2xApodemus` → `Apodemusx2`, a trailing `X` → `?` = uncertain), and
-  the raw text is kept in `manual_label_raw`.
+- **Renamed files:** any file not named `RCNX####.JPG` / `IMG_####.JPG` gets a `rename_status`:
+  - `renamed_in_place`: no original of the same frame exists (as in 2017, 2021, 2023 and 2024). It *is* the
+    original, so it stays in the sequences and counts, with its manual label.
+  - `duplicate_copy`: the original with the same camera serial, time and sequence position also exists
+    (as in 2018–2020). It is left out of sequences and counts and used only for validation.
+  - `non_camera`: no EXIF capture time (maps, aerial photos). It is left out.
+
+  Species codes are matched against `species_helper.csv` (case-insensitive). `X` / `SPG` mean uncertain,
+  and `2x` / `x2` give the count. The table gives `manual_species`, `manual_latin`, `manual_common`, the
+  expected DeepFaune category and `manual_uncertain`. Code-like tokens missing from the helper are
+  listed in the log, so the helper can be extended.
 - **Date/time:** taken from the EXIF `DateTimeOriginal`. On the HyperFire 2 sample,
   ExifTool decodes the Reconyx maker-note date with day and month swapped, and
   the maker-note weekday is wrong too, so those two are not used.

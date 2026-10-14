@@ -60,27 +60,91 @@ CAMERA_RE = re.compile(r"kamera\s*_?(\d+)", re.IGNORECASE)
 # EgtvedÅ_13_1_Aind_RCNX0571.jpg, IMG_Sbet3404.JPG) or a non-camera picture (Oversigtskort.jpg).
 ORIGINAL_NAME_RE = re.compile(r"^(RCNX|IMG_)\d{4}\.jpe?g$", re.IGNORECASE)
 FRAME_RE = re.compile(r"(RCNX|IMG)_?(\d{4})(?!\d)", re.IGNORECASE)
-# species-like tokens: 4-letter codes (Sbet, Aind, Mgla, AVES) with optional 2x/X/x2, or genus names
-SPECIES_TOKEN_RE = re.compile(
-    r"(?<![A-Za-z\u00c0-\u00ff])(\d+x)?([A-Z][a-z]{3}|AVES|Microtus|Apodemus|Sorex|Rattus|Rana sp|Rana)"
-    r"(X)?(x\d+)?(?![a-z\u00c0-\u00ff])")
 
 
-def parse_manual_label(fname):
-    """Return (is_renamed_copy, label_raw, species_codes) from a file name."""
+class SpeciesLookup:
+    """Species abbreviations from species_helper.csv (Abbreviation, Full_latin, Common_name,
+    Deepfaune_Category, Notes). Matching is case-insensitive (AVES = Aves)."""
+
+    def __init__(self, path):
+        import pandas as pd
+        df = pd.read_csv(path, encoding="utf-8-sig", dtype=str).fillna("")
+        self.rows = {r["Abbreviation"].strip().lower(): r for _, r in df.iterrows() if r["Abbreviation"].strip()}
+
+    def get(self, token):
+        return self.rows.get(token.lower())
+
+
+# modifiers seen in the manual file names
+_COUNT_PREFIX = re.compile(r"^(\d+)x(.+)$")            # 2xApodemus
+_COUNT_SUFFIX = re.compile(r"^(.+?)x(\d+)$")           # Aindx2
+_COUNT_ALONE = re.compile(r"^x?(\d+)x?$", re.I)        # _x2_  (count for the previous code)
+_UNCERTAIN_SUFFIX = re.compile(r"^(.+?)(SPG|X)$", re.I)  # MminX, SminSPG  (X / SPG = uncertain)
+_CODE_LIKE = re.compile(r"^[A-Z][a-z]{3}$")            # looks like a 4-letter code (for 'unmatched')
+
+
+def parse_manual_label(fname, lookup=None):
+    """Parse a file name. Returns a dict:
+    renamed (bool: not an original RCNX####/IMG_#### name), label_raw, species (codes as in the
+    helper, ';'-joined), count, uncertain, latin, common, df_category, unmatched (code-like tokens
+    not found in the helper)."""
+    out = dict(renamed=False, label_raw=None, species=None, count=None, uncertain=None,
+               latin=None, common=None, df_category=None, unmatched=None)
     if ORIGINAL_NAME_RE.match(fname):
-        return False, None, None
+        return out
+    out["renamed"] = True
     stem = re.sub(r"\.jpe?g$", "", fname, flags=re.IGNORECASE)
-    raw = FRAME_RE.sub("", stem).strip("_ ")
-    raw = re.sub(r"__+", "_", raw)
-    codes = []
-    for m in SPECIES_TOKEN_RE.finditer(stem.replace("RCNX", "_").replace("IMG", "_")):
-        n = (m.group(1) or "").rstrip("x") or (m.group(4) or "").lstrip("x")
-        codes.append(m.group(2) + ("?" if m.group(3) else "") + (f"x{n}" if n else ""))
-    return True, raw or None, ";".join(dict.fromkeys(codes)) or None
+    raw = re.sub(r"__+", "_", FRAME_RE.sub("", stem)).strip("_ ")
+    out["label_raw"] = raw or None
+    if lookup is None:
+        return out
+    found, unmatched, uncertain, count = [], [], False, 1
+    for tok in re.split(r"[_\s\-]+", raw):
+        tok = re.sub(r"\d{3,}$", "", tok)          # IMG_Sbet3404 -> Sbet
+        if not tok:
+            continue
+        if tok.upper() in ("SPG", "X") and found:   # Merm_spg -> uncertain
+            uncertain = True
+            continue
+        m = _COUNT_ALONE.match(tok)
+        if m and found:
+            count = max(count, int(m.group(1)))
+            continue
+        n = 1
+        m = _COUNT_PREFIX.match(tok) or None
+        if m:
+            n, tok = int(m.group(1)), m.group(2)
+        m = _COUNT_SUFFIX.match(tok)
+        if m and lookup.get(m.group(1)) is not None:
+            tok, n = m.group(1), int(m.group(2))
+        unc = False
+        if lookup.get(tok) is None:
+            m = _UNCERTAIN_SUFFIX.match(tok)
+            if m and lookup.get(m.group(1)) is not None:
+                tok, unc = m.group(1), True
+        row = lookup.get(tok)
+        if row is not None:
+            found.append(row)
+            uncertain |= unc
+            count = max(count, n)
+        elif _CODE_LIKE.match(tok):
+            unmatched.append(tok)
+    if found:
+        uniq = list({r["Abbreviation"]: r for r in found}.values())
+        out.update(
+            species=";".join(r["Abbreviation"] for r in uniq),
+            count=count,
+            uncertain=uncertain,
+            latin=";".join(dict.fromkeys(r["Full_latin"] for r in uniq if r["Full_latin"])) or None,
+            common=";".join(dict.fromkeys(r["Common_name"] for r in uniq if r["Common_name"])) or None,
+            df_category=";".join(dict.fromkeys(r["Deepfaune_Category"] for r in uniq
+                                               if r["Deepfaune_Category"])) or None,
+        )
+    out["unmatched"] = ";".join(unmatched) or None
+    return out
 
 
-def parse_image_path(path):
+def parse_image_path(path, lookup=None):
     """Return dict with year/project/deployment/camera info for one image path."""
     p = PureWindowsPath(path)
     parts = p.parts  # ('Z:\\', '2023', 'NOVANA', ...)
@@ -103,7 +167,7 @@ def parse_image_path(path):
     m = CAMERA_RE.search(deployment_name)
     camera_no = int(m.group(1)) if m else None
     fname = p.name
-    renamed, label_raw, codes = parse_manual_label(fname)
+    lab = parse_manual_label(fname, lookup)
     return dict(
         folder=folder,
         year=year,
@@ -112,10 +176,15 @@ def parse_image_path(path):
         deployment_name=deployment_name,
         camera_no=camera_no,
         filename=fname,
-        renamed_copy=renamed,
-        manual_label_raw=label_raw,
-        manual_species=codes,
+        renamed_copy=lab["renamed"],
+        manual_label_raw=lab["label_raw"],
+        manual_species=lab["species"],
     )
+
+
+def load_species_lookup(cfg):
+    p = cfg.get("species_helper")
+    return SpeciesLookup(p) if p and Path(p).exists() else None
 
 
 def folder_id(folder, year):

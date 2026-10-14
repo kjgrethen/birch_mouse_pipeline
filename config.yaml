@@ -21,6 +21,9 @@ exiftool: 'C:/Users/au784040/Documents_C/exiftool-13.32_64/exiftool.exe'
 # Input: the list of all image paths (one per line; UTF-8 or UTF-16)
 file_list: 'C:/Users/au784040/Documents_C/BirchMice/data/file_list_utf8.txt'
 
+# list to map species names to DeepFaune class names (CSV with columns 'species' and 'classif_name'). 
+species_helper: 'C:/Users/au784040/Documents_C/BirchMice/data/species_helper.csv'
+
 # Optional prefix remapping if the drive letter / share has changed since the
 # file list was made, e.g. {'Z:\': '\\\\server\\share\\'}
 path_remap: {}
@@ -41,9 +44,9 @@ det_conf_floor: 0.2
 # In aggregate.py: a sequence without regular boxes but with a weak animal box >= this
 # value gets thin_class 'possible_animal' instead of 'empty'. Re-run aggregate.py to change.
 possible_animal_conf: 0.3
-bird_classification: true     # use the bird head (passerine, corvid, ...)
+bird_classification: false     # use the bird head (passerine, corvid, ...)
 classif_threshold: 0.8        # GUI default; below this a class becomes 'undefined'
-forbidden_classes: []         # english DeepFaune class names never to predict, e.g. ['ibex', 'chamois']
+forbidden_classes: ['arctic fox', 'bear', 'bison', 'chamois', 'genet', 'ibex', 'lynx',  'marmot', 'mongoose', 'moose', 'mouflon',  'porcupine', 'reindeer', 'wolverine']         # english DeepFaune class names never to predict, e.g. ['ibex', 'chamois']
 language: 'en'
 
 # ---------------- performance ------------------------------------------------

@@ -19,7 +19,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from common import import_deepfaune, load_config, parse_manual_label, setup_logging
+from common import (ORIGINAL_NAME_RE, import_deepfaune, load_config, load_species_lookup, parse_manual_label,
+                    setup_logging)
 from df_multibox import DEFAULT_TEMPERATURE_IMAGE, DEFAULT_TEMPERATURE_SEQ, label_from_logits
 
 EMPTY, HUMAN, VEHICLE, UNDEF, MICRO = "empty", "human", "vehicle", "undefined", "micromammal"
@@ -51,13 +52,38 @@ def assign_sequences(img, cfg):
     return img
 
 
-def process_folder(fdir, cls, cfg, forbidden_idx):
+EXIF_KEY = ["serial_number", "exif_datetime", "sequence_raw"]  # identifies the same camera frame
+
+
+def exif_key(df):
+    """Tuple key per row; None when there is no EXIF capture time (= not a camera image)."""
+    cols = [df[c] if c in df else pd.Series([None] * len(df), index=df.index) for c in EXIF_KEY]
+    return [None if pd.isna(t[1]) else tuple("" if pd.isna(v) else str(v) for v in t) for t in zip(*cols)]
+
+
+def original_keys(fdirs):
+    """EXIF keys of all images that still carry their original camera name (RCNX####/IMG_####)."""
+    keys = set()
+    for fdir in fdirs:
+        cols = ["path"] + EXIF_KEY
+        try:
+            im = pd.read_parquet(fdir / "images.parquet", columns=cols)
+        except Exception:
+            continue
+        orig = im[im["path"].map(lambda p: bool(ORIGINAL_NAME_RE.match(Path(p.replace("\\", "/")).name)))]
+        keys.update(k for k in exif_key(orig) if k is not None)
+    return keys
+
+
+def process_folder(fdir, cls, cfg, forbidden_idx, orig_keys=frozenset(), lookup=None):
     thr = float(cfg["classif_threshold"])
     img = pd.read_parquet(fdir / "images.parquet")
     det = pd.read_parquet(fdir / "detections.parquet")
     arr = np.load(fdir / "arrays.npz")
     alog = arr["animal_logits"]
-    blog = arr["bird_logits"] if "bird_logits" in arr.files else None
+    # bird_classification: false -> all birds stay 'bird' (bird head ignored even if it was run)
+    use_birds = bool(cfg.get("bird_classification", True)) and "bird_logits" in arr.files
+    blog = arr["bird_logits"] if use_birds else None
     A, B = cls.txt_animalclasses["en"], cls.txt_birdclasses["en"]
     # below-threshold boxes are kept aside: not used for labels/counts, only for the filter flag
     if "above_threshold" not in det:
@@ -78,18 +104,36 @@ def process_folder(fdir, cls, cfg, forbidden_idx):
     det.loc[det["det_category"] == "person", "species"] = HUMAN
     det.loc[det["det_category"] == "vehicle", "species"] = VEHICLE
 
-    # ---- sequences (renamed copies = manual-review duplicates are kept out of sequences)
+    # ---- manual labels in file names + what to do with renamed files
+    #   original          RCNX####.JPG / IMG_####.JPG
+    #   renamed_in_place  renamed (e.g. IMG_0002_Mgla.JPG), no original with the same EXIF frame exists
+    #                     -> it IS the original: kept in sequences and counts, with its manual label
+    #   duplicate_copy    an original (or an earlier copy) of the same frame exists -> left out
+    #   non_camera        renamed and no camera EXIF (maps, aerial photos ...) -> left out
     img["filename"] = img["path"].map(lambda p: Path(p.replace("\\", "/")).name)
-    parsed = img["filename"].map(parse_manual_label)
-    img["renamed_copy"] = [x[0] for x in parsed]
-    img["manual_label_raw"] = [x[1] for x in parsed]
-    img["manual_species"] = [x[2] for x in parsed]
+    parsed = [parse_manual_label(f, lookup) for f in img["filename"]]
+    img["renamed_copy"] = [x["renamed"] for x in parsed]
+    for col in ("label_raw", "species", "count", "uncertain", "latin", "common", "df_category", "unmatched"):
+        img["manual_" + col] = [x[col] for x in parsed]
+    keys = exif_key(img)
+    status, seen = [], set()
+    for ren, k in zip(img["renamed_copy"], keys):
+        if not ren:
+            status.append("original")
+        elif k is None:
+            status.append("non_camera")
+        elif k in orig_keys or k in seen:
+            status.append("duplicate_copy")
+        else:
+            status.append("renamed_in_place")
+            seen.add(k)
+    img["rename_status"] = status
     for c in ("seq_index", "event_number"):
         if c not in img:
             img[c] = np.nan
     if "camera_datetime" not in img:
         img["camera_datetime"] = pd.NaT
-    in_seq = ~img["renamed_copy"] & img["read_ok"].fillna(False).astype(bool)
+    in_seq = img["rename_status"].isin(["original", "renamed_in_place"]) & img["read_ok"].fillna(False).astype(bool)
     orig = assign_sequences(img[in_seq], cfg)
     img = pd.concat([orig, img[~in_seq].assign(seq_no=-1)], ignore_index=True)
     fid = fdir.name
@@ -220,14 +264,22 @@ def main():
 
 def aggregate_years(years, tag, cfg, cls, folders, deps, forbidden_idx, log):
     I, D, S, O = [], [], [], []
+    fdirs = []
     for y in years:
         ydir = cfg["_folders_dir"] / str(y)
-        if not ydir.exists():
-            continue
-        for fdir in sorted(ydir.iterdir()):
-            if fdir.is_dir() and (fdir / "done.json").exists():
-                i, d, s, o = process_folder(fdir, cls, cfg, forbidden_idx)
-                I.append(i); D.append(d); S.append(s); O.append(o)
+        if ydir.exists():
+            fdirs += [f for f in sorted(ydir.iterdir()) if f.is_dir() and (f / "done.json").exists()]
+    n_planned = int(folders["year"].astype(str).isin([str(y) for y in years]).sum())
+    if len(fdirs) < n_planned:
+        log.warning(f"{n_planned - len(fdirs)} of {n_planned} folders are not finished yet: renamed copies whose "
+                    f"original sits in an unfinished folder are treated as renamed_in_place until it is done")
+    lookup = load_species_lookup(cfg)
+    if lookup is None:
+        log.warning("species_helper not found - manual species codes in file names are not mapped")
+    okeys = original_keys(fdirs)  # first pass: which frames still exist under their original name
+    for fdir in fdirs:
+        i, d, s, o = process_folder(fdir, cls, cfg, forbidden_idx, okeys, lookup)
+        I.append(i); D.append(d); S.append(s); O.append(o)
     if not I:
         log.info(f"No finished folders found for {tag}.")
         return False
@@ -269,30 +321,57 @@ def aggregate_years(years, tag, cfg, cls, folders, deps, forbidden_idx, log):
     det.to_parquet(out / f"detections_{tag}.parquet", index=False)
 
     # ---- micromammal / undefined-animal pool for a future small-mammal model
-    pool = det[(det["det_category"] == "animal") & det["species_final"].isin([MICRO, UNDEF])]
+    pool = det[(det["det_category"] == "animal") & det["species_final"].isin([MICRO, UNDEF])
+               & det["seq_id"].notna()]  # duplicate copies have no sequence -> not counted twice
     pool = pool.merge(seq[["seq_id", "thin_class"]], on="seq_id", how="left")
     pool.drop(columns=["arr_idx"], errors="ignore").to_csv(out / f"micromammal_pool_{tag}.csv", index=False,
                                                           encoding="utf-8-sig")
 
-    # ---- validation: renamed copies (manual review) -> their original image via EXIF identity
-    lab = img[img["renamed_copy"] & img["manual_species"].notna()]
+    # ---- validation: images with a manual species in the file name
+    lab = img[img["manual_species"].notna()].copy()
     if len(lab):
-        key = ["serial_number", "exif_datetime", "sequence_raw"]
-        origs = img[~img["renamed_copy"]].dropna(subset=key).drop_duplicates(subset=key)
-        origs = origs.merge(seq[["seq_id", "seq_label", "thin_class", "species_summary"]], on="seq_id", how="left")
-        v = lab[["path", "manual_label_raw", "manual_species", "image_label", "image_score", "n_animal_boxes"] + key]
-        v = v.merge(origs[key + ["path", "image_label", "n_animal_boxes", "seq_id", "seq_label", "thin_class",
-                                 "species_summary"]].rename(columns={"path": "original_path",
-                                                                     "image_label": "original_image_label",
-                                                                     "n_animal_boxes": "original_n_animal_boxes"}),
-                    on=key, how="left")
-        v.to_csv(out / f"validation_labelled_{tag}.csv", index=False, encoding="utf-8-sig")
-        found = v["seq_id"].notna()
-        log.info(f"Validation: {len(v)} manually labelled copies, {int(found.sum())} matched to their original; "
-                 f"animal detected in labelled image: {(v['n_animal_boxes'] > 0).mean():.0%}; "
-                 f"sequence not empty: {(v.loc[found, 'thin_class'] != EMPTY).mean() if found.any() else float('nan'):.0%}")
-        log.info("Manual species vs sequence thinning class:\n" +
-                 pd.crosstab(v["manual_species"], v["thin_class"].fillna("no_match")).to_string())
+        def norm(label):  # DeepFaune label -> category used in species_helper.csv
+            if not isinstance(label, str):
+                return None
+            return "bird" if label.startswith("bird") else label
+        # sequence of the labelled frame: its own (renamed in place) or that of the original (copies)
+        ins = img[img["seq_id"].notna()]
+        key2seq = dict(zip(exif_key(ins), ins["seq_id"]))
+        lab["eval_seq_id"] = [sid if isinstance(sid, str) else key2seq.get(k)
+                              for sid, k in zip(lab["seq_id"], exif_key(lab))]
+        seq_sp = (det[(det["det_category"] == "animal") & det["seq_id"].notna()]
+                  .assign(cat=lambda x: x["species_final"].map(norm))
+                  .groupby("seq_id")["cat"].agg(lambda c: set(c.dropna())))
+        lab = lab.merge(seq[["seq_id", "thin_class", "seq_label", "species_summary"]]
+                        .rename(columns={"seq_id": "eval_seq_id"}), on="eval_seq_id", how="left")
+        exp = lab["manual_df_category"].fillna("").str.split(";")
+        lab["expected_category"] = lab["manual_df_category"].fillna("(not a DeepFaune class)")
+        lab["image_category"] = lab["image_label"].map(norm)
+        lab["image_category_correct"] = [bool(set(e) & {p}) for e, p in zip(exp, lab["image_category"])]
+        lab["sequence_category_correct"] = [bool(set(e) & seq_sp.get(sid, set())) if isinstance(sid, str) else False
+                                            for e, sid in zip(exp, lab["eval_seq_id"])]
+        lab["kept_by_filter"] = ~lab["thin_class"].isin([EMPTY]) & lab["thin_class"].notna()
+        cols = ["path", "rename_status", "manual_label_raw", "manual_species", "manual_count", "manual_uncertain",
+                "manual_latin", "manual_common", "expected_category", "image_label", "image_score",
+                "image_category_correct", "n_animal_boxes", "eval_seq_id", "thin_class", "seq_label",
+                "species_summary", "sequence_category_correct", "kept_by_filter"] + EXIF_KEY
+        lab[cols].to_csv(out / f"validation_labelled_{tag}.csv", index=False, encoding="utf-8-sig")
+        sure = lab[~lab["manual_uncertain"].fillna(False).astype(bool)]
+        log.info(f"Validation: {len(lab)} images with a manual species "
+                 f"({lab['rename_status'].value_counts().to_dict()}); without a sequence: "
+                 f"{int(lab['eval_seq_id'].isna().sum())}")
+        log.info(f"  kept by the filter (sequence not empty): {lab['kept_by_filter'].mean():.0%} | "
+                 f"image category correct: {sure['image_category_correct'].mean():.0%} | "
+                 f"sequence contains expected category: {sure['sequence_category_correct'].mean():.0%} "
+                 f"(certain labels only, n={len(sure)})")
+        log.info("Expected category vs image label:\n" +
+                 pd.crosstab(lab["expected_category"], lab["image_category"].fillna("-")).to_string())
+        log.info("Expected category vs sequence thinning class:\n" +
+                 pd.crosstab(lab["expected_category"], lab["thin_class"].fillna("no sequence")).to_string())
+    unm = img["manual_unmatched"].dropna()
+    if len(unm):
+        log.info("Code-like tokens in file names not found in species_helper.csv (consider adding): " +
+                 ", ".join(f"{k} ({v})" for k, v in unm.str.split(";").explode().value_counts().items()))
 
     log.info(f"{len(img):,} images, {len(det):,} boxes, {len(seq):,} sequences -> {out}")
     log.info("Thinning classes (sequences):\n" + seq["thin_class"].value_counts().to_string())
