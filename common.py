@@ -12,7 +12,14 @@ HERE = Path(__file__).resolve().parent
 
 
 def load_config(path=None):
-    path = Path(path) if path else HERE / "config.yaml"
+    """Read the settings. Without --config, a personal config.local.yaml (not in git: local install
+    paths) is used if it exists, otherwise the shared template config.yaml."""
+    if path:
+        path = Path(path)
+    else:
+        path = HERE / "config.local.yaml"
+        if not path.exists():
+            path = HERE / "config.yaml"
     with open(path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     out = Path(cfg["output_dir"])

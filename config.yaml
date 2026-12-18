@@ -1,10 +1,14 @@
 # ---------------------------------------------------------------------------
 # BirchMice / DeepFaune batch pipeline - configuration
 # All paths are Windows paths; use forward slashes or single-quoted strings.
+#
+# This file is the shared template (in git). For your own computer, copy it to config.local.yaml
+# (not in git) and fill in the lines marked EDIT; the pipeline and the reviewer use config.local.yaml
+# automatically when it exists.
 # ---------------------------------------------------------------------------
 
 # Folder with the DeepFaune source code (detectTools.py, classifTools.py ...)
-deepfaune_dir: 'C:/Users/au784040/Documents_C/deepfaune'
+deepfaune_dir: 'C:/path/to/deepfaune'   # EDIT: DeepFaune 1.5 source code (https://www.deepfaune.cnrs.fr)
 
 # Folder holding the DeepFaune / MegaDetector weights (*.pt).
 # Leave empty ('') if the .pt files are inside deepfaune_dir (DeepFaune default).
@@ -13,24 +17,26 @@ deepfaune_dir: 'C:/Users/au784040/Documents_C/deepfaune'
 #   md_v1000.0.0-sorrel.pt
 #   deepfaune-vit_large_patch16_dinov3.lvd1689m.pt
 #   deepfaune-vit_large_patch16_dinov3.lvd1689m-bird_head.pt
-weights_dir: 'C:/Users/au784040/AppData/Local/Programs/DeepFaune'   # your GUI install (has the v1.5 .pt files)
+weights_dir: 'C:/Users/<you>/AppData/Local/Programs/DeepFaune'   # EDIT: DeepFaune 1.5 GUI install (has the .pt files)
 
 # Full path to exiftool.exe (Windows build from https://exiftool.org)
-exiftool: 'C:/Users/au784040/Documents_C/exiftool-13.32_64/exiftool.exe'
+exiftool: 'C:/path/to/exiftool.exe'   # EDIT
 
 # Input: the list of all image paths (one per line; UTF-8 or UTF-16)
-file_list: 'C:/Users/au784040/Documents_C/BirchMice/data/file_list_utf8.txt'
+file_list: 'Z:/file_list_utf8.txt'
 
 # list to map species names to DeepFaune class names (CSV with columns 'species' and 'classif_name'). 
-species_helper: 'C:/Users/au784040/Documents_C/BirchMice/data/species_helper.csv'
+species_helper: 'Z:/species_helper.csv'
 
 # Optional prefix remapping if the drive letter / share has changed since the
 # file list was made, e.g. {'Z:\': '\\\\server\\share\\'}
 # NOTE: config.yaml is in git - never put an ERDA share-link ID (it is the password) in here.
 path_remap: {}
 
-# Where all outputs go (manifest, per-folder results, final tables, logs)
-output_dir: 'C:/Users/au784040/Documents_C/BirchMice/output'
+# Where all outputs go (manifest, per-folder results, final tables, logs). The project results are on ERDA
+# in Z:/DF_output. For long runs a local copy is faster and more robust (set it in config.local.yaml and copy
+# the results back to Z:/DF_output afterwards).
+output_dir: 'Z:/DF_output'
 
 # ---------------- model settings (defaults = your DeepFaune GUI settings) ----
 detector: 'DFbsMDS'          # DF | MDS | DFbsMDS (DF + MegaDetector backstop) | DFMDS (ensemble) | MDR

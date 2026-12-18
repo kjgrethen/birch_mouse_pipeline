@@ -24,14 +24,15 @@ Full documentation: `README.md` (pipeline) and `reviewer/README.md` (annotator, 
 | what | location |
 |---|---|
 | images | ERDA, mounted on the PC as **Z:** with SSHFS-Win (`\\sshfs\<share-link-ID>@io.erda.au.dk!2222`) |
-| file list (input) | `BirchMice\data\file_list_utf8.txt` (≈ 4.15 M paths, 290 MB) |
-| species code table | `BirchMice\data\species_helper.csv` |
-| results | `BirchMice\output\` (≈ 6 GB): `final\` = tables per year, `per_folder\` = raw per-folder results + embeddings, `manifest\`, `logs\` |
-| reviews made in the annotator | `BirchMice\output\reviews\reviews.sqlite` (+ `custom_taxa.csv`) |
-| DeepFaune code / weights | `Documents_C\deepfaune` (v1.5 repo) and the DeepFaune GUI install (`AppData\Local\Programs\DeepFaune`, weights) |
-| ExifTool | `Documents_C\exiftool-13.32_64\exiftool.exe` |
+| file list (input) | `Z:\file_list_utf8.txt` (≈ 4.15 M paths, 290 MB) |
+| species code table | `Z:\species_helper.csv` |
+| results | **`Z:\DF_output\`** (≈ 6 GB): `final\` = tables per year, `per_folder\` = raw per-folder results + embeddings, `manifest\`, `logs\` |
+| reviews made in the annotator | `Z:\DF_output\reviews\reviews.sqlite` (+ `custom_taxa.csv`) |
+| DeepFaune code / weights | install yourself: DeepFaune 1.5 source code (https://www.deepfaune.cnrs.fr) and the DeepFaune 1.5 GUI, whose folder holds the `.pt` weights |
+| ExifTool | install yourself: Windows build from https://exiftool.org |
 
-All paths are set in `config.yaml`; a new person or PC only has to change them there.
+Paths are set in `config.yaml` (shared template, in git). For your own computer, copy it to `config.local.yaml`
+(not in git) and fill in the `EDIT` lines (DeepFaune, weights, ExifTool). It is used automatically when it exists.
 
 **The ERDA share-link ID is the password.** Never write it into code, `config.yaml` or anything in git.
 If it is needed in a script, keep it in a local, git-ignored file (e.g. `secrets.yaml`, already in `.gitignore`).
@@ -52,13 +53,16 @@ An older share link was once committed to `birch_mice`. It is revoked, and the c
 The last run hung on 18 Dec at 04:03 in `Z:\2023\NOVANA\Fotos_SYD\Puglund_kamera50_OK\100RECNX`
 (the Z: connection froze, see 5).
 
-**To finish 2023:**
+**To finish 2023:** the state of the run is in `Z:\DF_output` (copied on 18 Dec 2026). A folder counts as done
+when `per_folder\<year>\<folder>\done.json` exists. Run with `output_dir` pointing at a copy of `Z:\DF_output`:
+either directly at `Z:/DF_output`, or at a local copy (faster, and less load on the ERDA connection) that is
+copied back to `Z:\DF_output` afterwards.
 1. Close the hung Anaconda window. End any `python.exe` in Task Manager → Details.
 2. Reconnect Z:. Check it with `dir "Z:\2023\NOVANA\Fotos_SYD\Puglund_kamera50_OK\100RECNX"`.
 3. In the Anaconda Prompt:
    ```
    conda activate deepfaune-batch
-   cd C:\Users\au784040\Documents_C\BirchMice\birch_mouse_pipeline
+   cd <your clone of>\birch_mouse_pipeline
    run_all_years.bat
    ```
    Finished folders are skipped. The run continues where it stopped and aggregates every year at the end.
@@ -66,7 +70,7 @@ The last run hung on 18 Dec at 04:03 in `Z:\2023\NOVANA\Fotos_SYD\Puglund_kamera
    `python aggregate.py --all` once at the end.
 4. Check progress at any time (read-only): `python check_folders.py`. It is finished when 2023 shows
    **489 folders / 1,777,436 images** and `read_ok` ≈ `images`.
-5. At the end, `output\final\` holds `sequences_<year>.csv`, `observations_<year>.csv`, `detections_<year>.parquet`,
+5. At the end, `final\` holds `sequences_<year>.csv`, `observations_<year>.csv`, `detections_<year>.parquet`,
    `micromammal_pool_<year>.csv`, `validation_labelled_<year>.csv`, plus the combined
    `sequences_all.csv` / `observations_all.csv`.
 
@@ -82,8 +86,9 @@ The last run hung on 18 Dec at 04:03 in `Z:\2023\NOVANA\Fotos_SYD\Puglund_kamera
   - `annotations_coco.json` (training data)
 - **Second PC (reviewing only):** a light environment is enough:
   `pip install flask pandas pyarrow numpy pyyaml pillow`.
-  Copy `output\final` (and `output\reviews`), set `output_dir` in `config.yaml`, mount the same ERDA share as Z:.
-  Keep `reviews.sqlite` in one place only.
+  Mount the ERDA share as Z:, then use `output_dir: 'Z:/DF_output'` (the template default), or a local copy of
+  `Z:\DF_output\final` + `reviews` for speed. Keep `reviews.sqlite` in one place only, and copy it back to
+  `Z:\DF_output\reviews` when done.
 - **Not done yet:** drawing new boxes and moving or resizing boxes.
 
 ## 5. Known problems and their workarounds

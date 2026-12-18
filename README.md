@@ -24,7 +24,7 @@ See `reviewer/README.md`.
 ## Files
 | file | what it does |
 |---|---|
-| `config.yaml` | all paths and settings (edit this first) |
+| `config.yaml` | all paths and settings; shared template, copy to `config.local.yaml` for your own paths |
 | `build_manifest.py` | file list → `manifest/files.parquet`, `folders.csv` (jobs), `deployments.csv` |
 | `run_pipeline.py` | per folder: ExifTool + detection (all boxes) + classification of each animal box |
 | `aggregate.py` | labels, sequences, filter classes, MaxN counts, metadata join → final tables (no models, fast, re-runnable) |
@@ -42,9 +42,13 @@ conda activate deepfaune-batch
 pip install torch==2.9.0 torchvision==0.24.0 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 ```
-`config.yaml` already points to your DeepFaune code folder, your GUI's weights
-folder (`AppData/Local/Programs/DeepFaune`, read-only) and your ExifTool
-(`Documents_C/exiftool-13.32_64/exiftool.exe`). Set `output_dir`.
+Copy `config.yaml` to **`config.local.yaml`** (personal, not in git) and fill in the lines marked `EDIT`:
+- the DeepFaune 1.5 source code (`deepfaune_dir`);
+- the DeepFaune GUI install that holds the weights (`weights_dir`, read-only);
+- `exiftool.exe`.
+
+Input (`Z:/file_list_utf8.txt`, `Z:/species_helper.csv`) and results (`Z:/DF_output`) are on ERDA, mounted as Z:.
+All scripts and the reviewer use `config.local.yaml` automatically when it exists (or pass `--config`).
 
 ## Running
 ```
