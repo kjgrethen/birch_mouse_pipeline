@@ -5,6 +5,10 @@ and classifies one crop per image. Here we reuse DeepFaune's own detector
 (YOLOEnsemble / MDRedwood with the same weights and thresholds), its crop
 function and its classifier (+ bird head), but keep every box. Nothing in the
 DeepFaune folder is modified.
+
+Credit: DeepFaune (CNRS), Rigoudy et al. 2023, Eur. J. Wildl. Res.,
+https://doi.org/10.1007/s10344-023-01742-7 - code CeCILL 2.1, model weights CC BY-SA 4.0.
+DeepFaune is imported at run time from its own installation; no DeepFaune code is copied here.
 """
 import numpy as np
 import torch

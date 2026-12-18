@@ -7,6 +7,9 @@ Reads the tables written by aggregate.py (output_dir/final/*_<year>.*) and the
 images from their original location. Your reviews (verdicts, labels, box
 corrections) are stored in output_dir/reviews/reviews.sqlite - the pipeline
 outputs and the images are never modified.
+
+Design and workflow inspired by BatNet (Krivek et al. 2023, https://github.com/GabiK-bat/BatNet);
+new implementation, no BatNet code. Detections and labels: DeepFaune (Rigoudy et al. 2023).
 """
 import argparse
 import io

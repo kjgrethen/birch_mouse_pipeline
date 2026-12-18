@@ -133,3 +133,34 @@ dets <- read_parquet("final/detections_2023.parquet")
   offset was applied. Fill in `utc_offset_hours` per deployment in
   `deployments.csv` (or set `default_utc_offset_hours`).
 - **Battery** is converted to volts (HyperFire 2 stores millivolts). The temperature is in °C.
+
+## Credits and licences
+
+This repository contains only our own code (MIT licence, see `LICENSE`). It builds on the work of others:
+
+- **DeepFaune** (CNRS): detection and classification models and code. The pipeline imports DeepFaune 1.5
+  from its own installation and uses its model weights; `df_multibox.py` follows DeepFaune's detection and
+  classification logic so that every box per image can be kept. No DeepFaune code is copied into this repository.
+  DeepFaune's code is under the CeCILL 2.1 licence and its model weights (`deepfaune-*.pt`) under CC BY-SA 4.0.
+  Please cite:
+  > Rigoudy N., Dussert G., the DeepFaune consortium, Spataro B., Miele V. & Chamaillé-Jammes S. (2023).
+  > The DeepFaune initiative: a collaborative effort towards the automatic identification of European fauna in
+  > camera trap images. *European Journal of Wildlife Research*. https://doi.org/10.1007/s10344-023-01742-7
+  > Software: https://www.deepfaune.cnrs.fr
+  The calibrated image and sequence scores (temperature scaling, 1.12 / 1.10) follow:
+  > Dussert G., Chamaillé-Jammes S., Dray S. & Miele V. (2025). Being confident in confidence scores: calibration
+  > in deep learning models for camera trap image sequences. *Remote Sensing in Ecology and Conservation*.
+  > https://doi.org/10.1002/rse2.412
+- **MegaDetector**: used through DeepFaune as the detection backstop (v1000 "sorrel" weights). See the
+  MegaDetector project for its licence and citation (Beery S., Morris D. & Yang S. (2019) Efficient pipeline for
+  camera trap image review. arXiv:1907.06772).
+- **BatNet** (Gabriella Krivek et al.): the camera-trap annotator in `reviewer/` was designed after BatNet's
+  user-friendly review interface and workflow. It is a new implementation and contains no BatNet code
+  (BatNet is licensed CC BY-NC-SA 4.0). Please cite:
+  > Krivek G., Gillert A., Harder M., Fritze M., Frankowski K., Timm L., Meyer-Olbersleben L., Freiherr von Lukas U.,
+  > Kerth G. & van Schaik J. (2023). BatNet: a deep learning-based tool for automated bat species identification
+  > from camera trap images. *Remote Sensing in Ecology and Conservation*. https://doi.org/10.1002/rse2.339
+  > Software: https://github.com/GabiK-bat/BatNet
+- **ExifTool** by Phil Harvey (https://exiftool.org) reads the EXIF and Reconyx maker-note metadata.
+- Python libraries: PyTorch, Ultralytics/YOLO, timm, OpenCV, pandas, PyArrow, Flask and others
+  (`requirements.txt`), each under its own licence.

@@ -89,3 +89,9 @@ all boxes · `W` weak boxes on/off · `Del` delete/restore box · `Esc` deselect
 
 ## Still to come
 Drawing new boxes and moving/resizing existing ones.
+
+## Credits
+The annotator's design and workflow follow **BatNet** by Gabriella Krivek et al. (Krivek et al. 2023,
+*Remote Sensing in Ecology and Conservation*, https://doi.org/10.1002/rse2.339; https://github.com/GabiK-bat/BatNet).
+It is a new implementation without BatNet code. The detections and labels come from **DeepFaune**
+(Rigoudy et al. 2023, https://doi.org/10.1007/s10344-023-01742-7). See the main `README.md` for licences.
