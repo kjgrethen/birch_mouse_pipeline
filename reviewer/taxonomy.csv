@@ -1,0 +1,82 @@
+deepfaune_class,class,order,family,family_common,genus,species,codes,common_name
+micromammal,Mammalia,Rodentia,Muridae,mice & rats,Apodemus,Apodemus agrarius,Aagr,Striped field mouse
+micromammal,Mammalia,Rodentia,Muridae,mice & rats,Apodemus,Apodemus sylvaticus,,Wood mouse
+micromammal,Mammalia,Rodentia,Muridae,mice & rats,Apodemus,Apodemus flavicollis,,Yellow-necked mouse
+micromammal,Mammalia,Rodentia,Muridae,mice & rats,Apodemus,,Aind;Apodemus;Asyl,Apodemus sp.
+micromammal,Mammalia,Rodentia,Muridae,mice & rats,Micromys,Micromys minutus,Mmin,Harvest mouse
+micromammal,Mammalia,Rodentia,Muridae,mice & rats,Mus,Mus musculus,Mmus,House mouse
+micromammal,Mammalia,Rodentia,Muridae,mice & rats,Rattus,Rattus norvegicus,Rnor,Brown rat
+micromammal,Mammalia,Rodentia,Sminthidae,birch mice,Sicista,Sicista betulina,Sbet,Northern birch mouse
+micromammal,Mammalia,Rodentia,Cricetidae,voles,Myodes,Myodes glareolus,Mgla;Cgla,Bank vole
+micromammal,Mammalia,Rodentia,Cricetidae,voles,Microtus,Microtus agrestis,Magr,Field vole
+micromammal,Mammalia,Rodentia,Cricetidae,voles,Microtus,Microtus arvalis,Marv,Common vole
+micromammal,Mammalia,Rodentia,Cricetidae,voles,Microtus,,Micr;Microtus;Mind,Microtus sp.
+micromammal,Mammalia,Rodentia,Cricetidae,voles,Arvicola,Arvicola amphibius,Aamp;Ater,European water vole
+micromammal,Mammalia,Rodentia,,,,,Rodentia,Rodent (unidentified)
+micromammal,Mammalia,Eulipotyphla,Soricidae,shrews,Sorex,Sorex araneus,Sara,Common shrew
+micromammal,Mammalia,Eulipotyphla,Soricidae,shrews,Sorex,Sorex minutus,Smin,Eurasian pygmy shrew
+micromammal,Mammalia,Eulipotyphla,Soricidae,shrews,Sorex,,Sorex,Sorex sp.
+micromammal,Mammalia,Eulipotyphla,Soricidae,shrews,Neomys,Neomys fodiens,Nfod,Eurasian water shrew
+micromammal,Mammalia,Eulipotyphla,Soricidae,shrews,Crocidura,Crocidura russula,Crus,Greater white-toothed shrew
+micromammal,Mammalia,Eulipotyphla,Talpidae,moles,Talpa,Talpa europaea,Teur,European mole
+mustelid,Mammalia,Carnivora,Mustelidae,mustelids,Mustela,Mustela erminea,Merm,Stoat
+mustelid,Mammalia,Carnivora,Mustelidae,mustelids,Mustela,Mustela nivalis,Mniv,Least weasel
+mustelid,Mammalia,Carnivora,Mustelidae,mustelids,Mustela,Mustela putorius,Mput,European polecat
+mustelid,Mammalia,Carnivora,Mustelidae,mustelids,Neogale,Neogale vison,Nvis;Mvis,American mink
+mustelid,Mammalia,Carnivora,Mustelidae,mustelids,Martes,Martes martes,Mmar,European pine marten
+mustelid,Mammalia,Carnivora,Mustelidae,mustelids,Martes,Martes foina,Mfoi,Stone marten
+mustelid,Mammalia,Carnivora,Mustelidae,mustelids,Martes,,Martes,Martes sp.
+badger,Mammalia,Carnivora,Mustelidae,mustelids,Meles,Meles meles,Mmel,European badger
+otter,Mammalia,Carnivora,Mustelidae,mustelids,Lutra,Lutra lutra,Llut,Eurasian otter
+fox,Mammalia,Carnivora,Canidae,canids,Vulpes,Vulpes vulpes,Vvul,Red fox
+dog,Mammalia,Carnivora,Canidae,canids,Canis,Canis lupus familiaris,Clupfam,Domestic dog
+wolf,Mammalia,Carnivora,Canidae,canids,Canis,Canis lupus,,Grey wolf
+golden jackal,Mammalia,Carnivora,Canidae,canids,Canis,Canis aureus,,Golden jackal
+raccoon dog,Mammalia,Carnivora,Canidae,canids,Nyctereutes,Nyctereutes procyonoides,Npro,Raccoon dog
+cat,Mammalia,Carnivora,Felidae,cats,Felis,Felis catus,Fcat,Domestic cat
+raccoon,Mammalia,Carnivora,Procyonidae,raccoons,Procyon,Procyon lotor,,Raccoon
+hedgehog,Mammalia,Eulipotyphla,Erinaceidae,hedgehogs,Erinaceus,Erinaceus europaeus,Eeur,European hedgehog
+squirrel,Mammalia,Rodentia,Sciuridae,squirrels,Sciurus,Sciurus vulgaris,,Red squirrel
+beaver,Mammalia,Rodentia,Castoridae,beavers,Castor,Castor fiber,Cfib,Eurasian beaver
+lagomorph,Mammalia,Lagomorpha,Leporidae,hares & rabbits,Lepus,Lepus europaeus,Leur,European hare
+lagomorph,Mammalia,Lagomorpha,Leporidae,hares & rabbits,Oryctolagus,Oryctolagus cuniculus,,European rabbit
+roe deer,Mammalia,Artiodactyla,Cervidae,deer,Capreolus,Capreolus capreolus,Ccap,Roe deer
+fallow deer,Mammalia,Artiodactyla,Cervidae,deer,Dama,Dama dama,Ddam,Fallow deer
+red deer,Mammalia,Artiodactyla,Cervidae,deer,Cervus,Cervus elaphus,,Red deer
+wild boar,Mammalia,Artiodactyla,Suidae,pigs,Sus,Sus scrofa,,Wild boar
+cow,Mammalia,Artiodactyla,Bovidae,bovids,Bos,Bos taurus,Btau,Domestic cattle
+sheep,Mammalia,Artiodactyla,Bovidae,bovids,Ovis,Ovis aries,,Domestic sheep
+goat,Mammalia,Artiodactyla,Bovidae,bovids,Capra,Capra hircus,,Domestic goat
+equid,Mammalia,Perissodactyla,Equidae,horses,Equus,Equus caballus,,Horse
+unknown animal,Mammalia,,,,,,Mammalia,Mammal (unidentified)
+bird,Aves,,,,,,Aves,Bird (unidentified)
+bird,Aves,Passeriformes,Paridae,tits,Cyanistes,Cyanistes caeruleus,Ccae,Eurasian blue tit
+bird,Aves,Passeriformes,Paridae,tits,Parus,Parus major,Pmaj,Great tit
+bird,Aves,Passeriformes,Paridae,tits,Poecile,Poecile palustris,Ppal,Marsh tit
+bird,Aves,Passeriformes,Paridae,tits,Lophophanes,Lophophanes cristatus,Lcri,European crested tit
+bird,Aves,Passeriformes,Corvidae,crows & jays,Corvus,Corvus cornix,Ccor,Hooded crow
+bird,Aves,Passeriformes,Corvidae,crows & jays,Garrulus,Garrulus glandarius,Ggla,Eurasian jay
+bird,Aves,Passeriformes,Emberizidae,buntings,Emberiza,Emberiza citrinella,Ecit;Guldspurv,Yellowhammer
+bird,Aves,Passeriformes,Muscicapidae,flycatchers & chats,Erithacus,Erithacus rubecula,Erub,European robin
+bird,Aves,Passeriformes,Muscicapidae,flycatchers & chats,Phoenicurus,Phoenicurus ochruros,Poch,Black redstart
+bird,Aves,Passeriformes,Muscicapidae,flycatchers & chats,Phoenicurus,Phoenicurus phoenicurus,Ppho,Common redstart
+bird,Aves,Passeriformes,Fringillidae,finches,Fringilla,Fringilla coelebs,Fcoe,Common chaffinch
+bird,Aves,Passeriformes,Fringillidae,finches,Fringilla,Fringilla montifringilla,Fmon,Brambling
+bird,Aves,Passeriformes,Hirundinidae,swallows,Hirundo,Hirundo rustica,Hrus,Barn swallow
+bird,Aves,Passeriformes,Phylloscopidae,leaf warblers,Phylloscopus,,Phylloscopus,Phylloscopus sp.
+bird,Aves,Passeriformes,Acrocephalidae,reed warblers,Acrocephalus,,Sanger,Acrocephalus sp.
+bird,Aves,Passeriformes,Sylviidae,sylviid warblers,Sylvia,Sylvia communis,Scom,Common whitethroat
+bird,Aves,Passeriformes,Prunellidae,accentors,Prunella,Prunella modularis,Pmod,Dunnock
+bird,Aves,Passeriformes,Turdidae,thrushes,Turdus,Turdus merula,Tmer,Common blackbird
+bird,Aves,Passeriformes,Turdidae,thrushes,Turdus,Turdus philomelos,Tphi,Song thrush
+bird,Aves,Passeriformes,Troglodytidae,wrens,Troglodytes,Troglodytes troglodytes,Ttro,Eurasian wren
+bird,Aves,Galliformes,Phasianidae,pheasants & partridges,Phasianus,Phasianus colchicus,Pcol;Fasan,Common pheasant
+bird,Aves,Galliformes,Phasianidae,pheasants & partridges,Perdix,Perdix perdix,Pper,Grey partridge
+bird,Aves,Gruiformes,Rallidae,rails,Rallus,Rallus aquaticus,Raqu,Water rail
+bird,Aves,Gruiformes,Rallidae,rails,Porzana,Porzana porzana,Rral,Spotted crake
+bird,Aves,Charadriiformes,Scolopacidae,sandpipers,Scolopax,Scolopax rusticola,Srus,Eurasian woodcock
+other (not a DeepFaune class),Amphibia,Anura,Bufonidae,toads,Bufo,Bufo bufo,Bbuf,Common toad
+other (not a DeepFaune class),Amphibia,Anura,Ranidae,frogs,Rana,,Rana,Rana sp.
+other (not a DeepFaune class),Reptilia,Squamata,Lacertidae,lizards,Lacerta,Lacerta agilis,Lagi,Sand lizard
+other (not a DeepFaune class),Reptilia,Squamata,Lacertidae,lizards,Zootoca,Zootoca vivipara,Zviv,Viviparous lizard
+other (not a DeepFaune class),Reptilia,Squamata,Colubridae,snakes,Natrix,Natrix natrix,Nnat,Grass snake

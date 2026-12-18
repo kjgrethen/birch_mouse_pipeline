@@ -17,6 +17,7 @@ folder is finished first. Ctrl+C also works (the unfinished folder is redone).
 """
 import argparse
 import json
+import os
 import shutil
 import time
 from collections import deque
@@ -41,6 +42,87 @@ def read_image(path):
         return None
 
 
+def folder_reachable(paths):
+    """True if the folder of the first image can be listed, i.e. the (network) drive is there."""
+    if not paths:
+        return True
+    try:
+        os.listdir(os.path.dirname(paths[0]))
+        return True
+    except OSError:
+        return False
+
+
+def dir_ok(d):
+    try:
+        os.listdir(d)
+        return True
+    except OSError:
+        return False
+
+
+def drive_reachable(paths):
+    """True if the drive / share root of the images (e.g. Z:\\) can be listed."""
+    if not paths:
+        return True
+    root = Path(paths[0]).anchor or os.path.dirname(paths[0])
+    try:
+        os.listdir(root)
+        return True
+    except OSError:
+        return False
+
+
+def connection_ok(paths, ref_dir):
+    """The drive answers AND a folder that worked earlier in this run can still be listed. A half-broken
+    network/SSHFS mount often still shows Z:\\ itself while every sub-folder fails."""
+    return drive_reachable(paths) and (ref_dir is None or dir_ok(ref_dir))
+
+
+def wait_for_drive(paths, ref_dir, cfg, log, stop_file):
+    """Poll until the connection is back. Returns False if it does not come back in time."""
+    wait_min = float(cfg.get("drive_wait_minutes", 120))
+    root = Path(paths[0]).anchor or os.path.dirname(paths[0])
+    log.warning(f"Drive {root} not reachable (or its folders cannot be opened) - is it connected, and visible "
+                f"to this window (do not use 'Run as administrator')? Waiting up to {wait_min:.0f} min ...")
+    t_end = time.time() + 60 * wait_min
+    while time.time() < t_end:
+        if stop_file.exists():
+            return False
+        time.sleep(60)
+        if folder_reachable(paths) or (ref_dir is not None and connection_ok(paths, ref_dir)):
+            log.info("Drive reachable again - continuing.")
+            return True
+    return False
+
+
+def move_into_place(tmp, final, log, tries=8):
+    """Rename <folder>.tmp -> <folder>. Windows refuses to rename a folder while another program (virus
+    scanner, search indexer, an Explorer window) has a file in it open, so retry for ~2 minutes and then
+    copy the files over instead. done.json is copied last, so a folder only counts as done when complete."""
+    err = None
+    for i in range(tries):
+        shutil.rmtree(final, ignore_errors=True)
+        try:
+            tmp.rename(final)
+            return
+        except OSError as e:
+            err = e
+            time.sleep(min(30, 2 * (i + 1)))
+    log.warning(f"   could not rename {tmp.name} ({err}) - copying the files instead")
+    final.mkdir(parents=True, exist_ok=True)
+    for p in sorted(tmp.iterdir(), key=lambda q: q.name == "done.json"):
+        for i in range(tries):
+            try:
+                shutil.copy2(p, final / p.name)
+                break
+            except OSError:
+                if i == tries - 1:
+                    raise
+                time.sleep(min(30, 2 * (i + 1)))
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 def prefetched(paths, n_threads):
     """Yield (path, image, read_seconds) while reading ahead in background threads (bounded)."""
     def job(p):
@@ -62,8 +144,9 @@ def prefetched(paths, n_threads):
                 q.append(ex.submit(job, nxt))
 
 
-def process_folder(paths, model, cfg, log, out_dir, timings=None):
-    """Run everything for one list of image paths and write results into out_dir."""
+def process_folder(paths, model, cfg, log, out_dir, timings=None, progress=None):
+    """Run everything for one list of image paths and write results into out_dir.
+    progress: optional callable(n_images_done_in_this_folder); may raise to abort."""
     t0 = time.perf_counter()
     exif = exif_table(cfg["exiftool"], paths,
                       full_json_out=(out_dir / "exif_full.json.gz") if cfg.get("save_full_exif_json") else None)
@@ -91,7 +174,9 @@ def process_folder(paths, model, cfg, log, out_dir, timings=None):
         pend_crops.clear()
         pend_rows.clear()
 
-    for path, img, tr in prefetched(paths, cfg.get("prefetch_threads", 3)):
+    for n_done, (path, img, tr) in enumerate(prefetched(paths, cfg.get("prefetch_threads", 3)), 1):
+        if progress is not None:
+            progress(n_done - 1)
         t_read += tr
         row = {"path": path, "read_ok": img is not None, "n_animal_boxes": 0, "n_person_boxes": 0,
                "n_vehicle_boxes": 0, "max_weak_animal_conf": None, "img_h": None, "img_w": None}
@@ -212,10 +297,15 @@ def main():
     stop_file = cfg["_out"] / "STOP"
     done_n, t_start, imgs_done = 0, time.time(), 0
     remaining_imgs = 0
-    pending = []
+    pending, skipped = [], []
+    ref_dir = None          # a folder known to exist (last one processed) - tells a moved folder from a dead drive
+    missing_in_row = crashes_in_row = 0
+    failed = []
     for _, f in todo.iterrows():
         final = cfg["_folders_dir"] / str(f["year"]) / f["folder_id"]
         if (final / "done.json").exists():
+            if ref_dir is None and groups.get(f["folder_id"]):
+                ref_dir = os.path.dirname(groups.get(f["folder_id"])[0])
             continue
         pending.append(f)
         remaining_imgs += int(f["n_files"])
@@ -229,24 +319,106 @@ def main():
             break
         final = cfg["_folders_dir"] / str(f["year"]) / f["folder_id"]
         tmp = final.with_name(final.name + ".tmp")
-        shutil.rmtree(tmp, ignore_errors=True)
-        tmp.mkdir(parents=True)
         paths = groups.get(f["folder_id"], [])
-        log.info(f"[{f['folder_id']}] {f['folder']}  ({len(paths)} images)")
-        st = process_folder(paths, model, cfg, log, tmp)
+        # A folder is only marked done when its images could be read. If many images fail, the network
+        # drive has probably dropped out: wait for it to come back and redo the folder (once); if it does
+        # not come back, stop the run instead of marking the remaining folders as done.
+        max_unread = float(cfg.get("max_unreadable_fraction", 0.1))
+        drive_lost = folder_missing = folder_failed = crash_stop = False
+        for attempt in (1, 2):
+            if not folder_reachable(paths):
+                time.sleep(20)                 # short hiccup?
+            if not folder_reachable(paths):
+                # Only call the folder 'moved' if the connection demonstrably works (a folder that worked
+                # earlier can still be opened) and this is not the 3rd missing folder in a row.
+                if (not connection_ok(paths, ref_dir) or (ref_dir is None and missing_in_row >= 2)
+                        or missing_in_row >= 5):
+                    if not wait_for_drive(paths, ref_dir if missing_in_row < 5 else None, cfg, log, stop_file):
+                        drive_lost = True
+                        break
+                if not folder_reachable(paths):
+                    folder_missing = True      # connection works, this folder is not there (moved / renamed?)
+                    break
+            shutil.rmtree(tmp, ignore_errors=True)
+            tmp.mkdir(parents=True)
+            log.info(f"[{f['folder_id']}] {f['folder']}  ({len(paths)} images)" + (" - retry" if attempt > 1 else ""))
+            try:
+                st = process_folder(paths, model, cfg, log, tmp)
+            except Exception:
+                # e.g. the network drive dropped out while ExifTool / the image reader was busy
+                log.exception(f"[{f['folder_id']}] error while processing this folder (attempt {attempt})")
+                crashes_in_row += 1
+                if crashes_in_row >= 3:
+                    log.error("3 errors in a row - stopping. The error is shown above; send it to the "
+                              "developer if it is not a drive problem.")
+                    crash_stop = True
+                    break
+                if not connection_ok(paths, ref_dir) and not wait_for_drive(paths, ref_dir, cfg, log, stop_file):
+                    drive_lost = True
+                    break
+                if attempt == 1:
+                    continue                   # redo the folder once
+                folder_failed = True
+                break
+            crashes_in_row = 0
+            n_bad = st["n_images"] - st["n_read_ok"]
+            if n_bad <= max_unread * st["n_images"]:
+                break
+            log.warning(f"   {n_bad} of {st['n_images']} images could not be read")
+            if attempt == 1:
+                continue                       # check the drive and redo the folder once
+            if not connection_ok(paths, ref_dir) and not wait_for_drive(paths, ref_dir, cfg, log, stop_file):
+                drive_lost = True
+                break
+            log.warning("   still unreadable after a retry although the folder is reachable - marking it done "
+                        "(listed by check_folders.py)")
+        if folder_failed:
+            shutil.rmtree(tmp, ignore_errors=True)
+            log.warning(f"[{f['folder_id']}] failed twice - skipped, not marked done (the next run tries it again)")
+            failed.append(f["folder"])
+            continue
+        if folder_missing:
+            shutil.rmtree(tmp, ignore_errors=True)
+            log.warning(f"[{f['folder_id']}] folder not found on the drive (moved or renamed since the file "
+                        f"list was made?) - skipped, not marked done: {os.path.dirname(paths[0])}")
+            skipped.append(f["folder"])
+            missing_in_row += 1
+            continue
+        if crash_stop:
+            shutil.rmtree(tmp, ignore_errors=True)
+            break
+        if drive_lost:
+            shutil.rmtree(tmp, ignore_errors=True)
+            log.error("Image drive not reachable - stopping. Reconnect the drive and start the run again; "
+                      "it continues with this folder.")
+            break
+        missing_in_row = 0
+        if paths:
+            ref_dir = os.path.dirname(paths[0])
         st.update(folder=f["folder"], folder_id=f["folder_id"], finished=time.strftime("%Y-%m-%d %H:%M:%S"))
         with open(tmp / "done.json", "w", encoding="utf-8") as fh:
             json.dump(st, fh, indent=1, ensure_ascii=False)
-        shutil.rmtree(final, ignore_errors=True)
-        tmp.rename(final)
+        move_into_place(tmp, final, log)
         done_n += 1
         imgs_done += len(paths)
         rate = imgs_done / max(1e-9, time.time() - t_start)
         left = (remaining_imgs - imgs_done) / max(rate, 1e-9)
         log.info(f"   done: {st['sec_per_image']} s/img, {st['n_animal_boxes']} animal boxes | "
                  f"overall {rate:.2f} img/s, ETA for selection {left / 3600:.1f} h")
+    if failed:
+        log.warning(f"{len(failed)} folders failed with an error (see above) and were skipped; the next run "
+                    f"tries them again.")
+    if skipped:
+        log.warning(f"{len(skipped)} folders were skipped because they no longer exist on the drive "
+                    f"(see the warnings above); update the file list if they were moved.")
     log.info("Finished.")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        # put the error into the log file too (the console window may be gone by the time someone looks)
+        import logging
+        logging.getLogger("run_pipeline").exception("run_pipeline stopped with an error")
+        raise

@@ -218,3 +218,23 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- BirchMice project: never commit data, results or secrets
+_to_delete/
+*.zip
+*.patch
+output/
+data/
+*.parquet
+*.npz
+*.sqlite
+*.sqlite-journal
+*.log
+reviews/
+reviewer_cache/
+file_list*.txt
+exif_full.json.gz
+# local secrets (e.g. an ERDA share-link ID) - keep them in a file like this, never in config.yaml
+secrets.yaml
+*.local.yaml
+.env

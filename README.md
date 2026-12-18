@@ -1,5 +1,8 @@
 # BirchMice – DeepFaune batch pipeline (CPU)
 
+> **Taking over the project?** Start with [`HANDOVER.md`](HANDOVER.md): status of the run, where the data lives,
+> known problems. Related repository: [`birch_mice`](https://github.com/kjgrethen/birch_mice) (R analysis).
+
 Runs DeepFaune 1.5 on the ~4.1 M Reconyx images listed in `file_list_utf8.txt`,
 one folder at a time (resumable). The aims are to **filter out empty sequences**,
 **identify the larger species**, and **collect the small-mammal detections** for a
@@ -13,6 +16,11 @@ thresholds), its crop function and its classifier + bird head. It also uses the
 weights of your GUI install. The difference is that it keeps every box, where
 DeepFaune keeps only the best one.
 
+## Camera-trap Annotator (GUI)
+Double-click **`Start Reviewer.bat`**: run DeepFaune on any folder from the browser ("New project"),
+check and correct the results sequence by sequence, and export results and training annotations.
+See `reviewer/README.md`.
+
 ## Files
 | file | what it does |
 |---|---|
@@ -23,6 +31,7 @@ DeepFaune keeps only the best one.
 | `df_multibox.py` | the DeepFaune extension (multi-box detection + per-box classification) |
 | `exif_tools.py` | ExifTool wrapper, Reconyx maker notes → columns |
 | `run_all_years.bat` | runs everything year by year |
+| `check_folders.py` | health check of finished folders; `--reset-unreadable` to redo failed ones |
 
 ## One-time setup (Windows)
 The GUI is a frozen app (its Python can't be reused), so the pipeline needs its
@@ -46,7 +55,14 @@ python aggregate.py --year 2017
 ```
 - Re-running skips finished folders (`done.json`). Ctrl+C is safe: only the current folder is redone.
 - To stop after the current folder, create an empty file `STOP` in `output_dir`. Delete it before restarting.
-- Disable Windows sleep while it runs. Network drive hiccups show up as `read_ok = False` rows.
+- Disable Windows sleep while it runs.
+- **Drive Z: drops out:** a folder is only marked done when its images could be read. If more than 10 %
+  (`max_unreadable_fraction`) fail, the folder is redone once; if the drive is gone, the run waits up to
+  2 h (`drive_wait_minutes`) for it to come back and otherwise stops with an error. Start it again once the
+  drive is back. Both settings are optional in `config.yaml`.
+- **Check finished folders:** `python check_folders.py` shows per year how many images were really read
+  (read-only). `python check_folders.py --reset-unreadable` marks folders that were mostly unreadable as
+  not done (`done.json` → `done_unreadable.json`), so the next run redoes them; then re-run `aggregate.py`.
 - After filling in `deployments.csv` (coordinates, `utc_offset_hours`) or changing
   thresholds (`classif_threshold`, `possible_animal_conf`), just re-run `aggregate.py`.
 

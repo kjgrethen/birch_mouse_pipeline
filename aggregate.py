@@ -287,6 +287,18 @@ def aggregate_years(years, tag, cfg, cls, folders, deps, forbidden_idx, log):
     det = pd.concat(D, ignore_index=True)
     seq = pd.concat(S, ignore_index=True)
     obs = pd.concat(O, ignore_index=True)
+    if "read_ok" in img:
+        share = img.assign(ok=img["read_ok"].fillna(False).astype(bool)).groupby("folder_id")["ok"].mean()
+        nbad = int((share < 1 - float(cfg.get("max_unreadable_fraction", 0.1))).sum())
+        if nbad:
+            log.warning(f"{tag}: in {nbad} folders most images could not be read (drive not reachable?) - "
+                        f"results are incomplete. See 'python check_folders.py'.")
+    if seq.empty or "folder_id" not in seq:
+        n_ok = int(img["read_ok"].fillna(False).astype(bool).sum()) if "read_ok" in img else 0
+        log.error(f"{tag}: no sequences - only {n_ok:,} of {len(img):,} images could be read. Probably the image "
+                  f"drive was not reachable during the run: run 'python check_folders.py --reset-unreadable' "
+                  f"and run the pipeline again for this year. No tables written for {tag}.")
+        return False
 
     # ---- join folder / deployment metadata, timezone handling
     meta = folders[["folder_id", "folder", "year", "project", "deployment_id", "deployment_name", "camera_no"]]

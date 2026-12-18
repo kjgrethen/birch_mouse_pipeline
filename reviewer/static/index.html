@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera-trap Annotator</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Camera-trap Annotator <span class="muted">DeepFaune</span></div>
+  <label>Dataset <select id="year"></select></label>
+  <button id="btn-new-project" class="primary" title="Run DeepFaune on a folder of images">+ New project</button>
+  <button id="btn-projects" title="Your projects and running jobs">Projects</button>
+  <label>Reviewer <input id="reviewer" placeholder="initials" size="6"></label>
+  <div id="stats" class="muted"></div>
+  <div class="spacer"></div>
+  <button id="btn-export" title="Write the results table and training annotations for this dataset">Export</button>
+  <button id="btn-help" title="Keyboard shortcuts">?</button>
+</header>
+
+<div id="jobbar" class="jobbar" hidden></div>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="filters">
+      <div class="field">
+        <div class="field-label">Label <span class="muted small">(main label per sequence; a 2nd species counts only if a box scores ≥ the 2nd-species threshold)</span></div>
+        <div id="thin-chips" class="chips"></div>
+      </div>
+      <div class="field row">
+        <label>Camera <select id="deployment"><option value="">all</option></select></label>
+      </div>
+      <div class="field row">
+        <label title="Boxes below this detection confidence are hidden everywhere and ignored for the labels">Min box conf <input id="min-conf" type="number" step="0.05" min="0" max="1" value="0.4"></label>
+        <label title="A further species label counts for a sequence only if one of its boxes has a species score at least this high">2nd species ≥ <input id="high-conf" type="number" step="0.05" min="0" max="1"></label>
+      </div>
+      <div class="field row">
+        <label>Reviewed <select id="reviewed"><option value="all">all</option><option value="no" selected>not yet</option><option value="yes">done</option></select></label>
+        <label>Sort <select id="sort">
+          <option value="time">camera, time</option>
+          <option value="random">random sample</option>
+          <option value="weak_conf">weak box conf ↓</option>
+          <option value="score">model score ↑</option>
+        </select></label>
+      </div>
+      <div class="field row" id="sample-row" hidden>
+        <label>Sample size <input id="sample" type="number" value="30" min="1" max="500"></label>
+        <label>Seed <input id="seed" type="number" value="1" min="1"></label>
+      </div>
+      <div class="field row">
+        <input id="search" placeholder="search species / seq id" class="grow">
+        <button id="btn-apply">Apply</button>
+      </div>
+    </div>
+    <div id="list-info" class="muted list-info"></div>
+    <div class="legend small muted" title="Status of each sequence in the list">
+      <span><span class="dot new"></span>not looked at</span><span><span class="dot seen"></span>looked at</span>
+      <span><span class="dot unsaved"></span>changed, not saved</span><span><span class="dot saved"></span>saved</span>
+    </div>
+    <ol id="seq-list" class="seq-list"></ol>
+  </aside>
+
+  <main class="main">
+    <div id="empty-state" class="empty-state">Choose a dataset and filters, then pick a sequence on the left.</div>
+    <div id="welcome" class="welcome" hidden>
+      <h2>No results yet</h2>
+      <p>Start a <b>new project</b>: choose a folder with camera-trap images and DeepFaune will detect and
+         classify the animals. When it has finished, the results open here for checking.</p>
+      <button class="primary big" onclick="openNewProject()">+ New project</button>
+    </div>
+    <section id="viewer" hidden>
+      <div class="seq-header">
+        <div>
+          <div id="seq-title" class="seq-title"></div>
+          <div id="seq-meta" class="muted"></div>
+        </div>
+        <div class="model-box">
+          <div class="muted small">Model says</div>
+          <div id="seq-model"></div>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <div class="stage" id="stage">
+          <div class="imgbox" id="imgbox">
+            <img id="main-img" alt="">
+            <svg id="overlay" viewBox="0 0 1 1" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+        <div class="stage-tools">
+          <span id="img-info" class="muted"></span>
+          <div class="spacer"></div>
+          <label class="small"><input type="checkbox" id="show-weak" checked> weak boxes (W)</label>
+          <label class="small" id="removed-wrap" hidden title="Weak boxes without a label, and 'undefined' boxes next to an identified animal, are left out of the results once the sequence is saved"><input type="checkbox" id="show-removed"> removed boxes (<span id="removed-n">0</span>)</label>
+          <label class="small">Brightness <input type="range" id="brightness" min="50" max="300" value="100"></label>
+          <button id="btn-full" class="small" title="Open full image in new tab">Full size</button>
+        </div>
+        <div class="filmstrip" id="filmstrip"></div>
+      </div>
+
+      <div class="panels">
+        <div class="panel">
+          <div class="panel-title">Sequence verdict</div>
+          <div class="verdicts" id="verdicts">
+            <button data-v="correct"><kbd>1</kbd> Correct</button>
+            <button data-v="empty"><kbd>2</kbd> Empty</button>
+            <button data-v="wrong_label"><kbd>3</kbd> Wrong label</button>
+            <button data-v="missed_animal"><kbd>4</kbd> Animal missed</button>
+            <button data-v="unsure"><kbd>5</kbd> Unsure</button>
+          </div>
+          <div class="picker" id="seq-picker"></div>
+          <div class="label-row">
+            <button id="btn-seq-all" class="small" title="Give every animal box in this sequence the sequence label">Apply to all boxes</button>
+            <button id="btn-new-taxon" class="ghost small" title="Add a species / taxon that is not in the list yet">+ new taxon</button>
+            <span class="muted small">Pick any level – upper levels fill in automatically; leave a level open if unsure.</span>
+            <div class="spacer"></div>
+            <label class="small">Count <input id="seq-count" type="number" min="0" value="1"></label>
+            <label class="small"><input type="checkbox" id="seq-uncertain"> uncertain</label>
+          </div>
+          <input id="seq-note" class="note" placeholder="note (optional)">
+          <div class="row">
+            <button id="btn-save" class="primary"><kbd>Enter</kbd> Save &amp; next</button>
+            <button id="btn-discard" class="ghost" hidden title="Forget the changes that were not saved">Discard changes</button>
+            <button id="btn-clear" class="ghost" title="Remove this sequence's review">Clear review</button>
+            <span id="save-state" class="muted small"></span>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Selected box</div>
+          <div id="box-panel" class="muted">Click a box in the image. Weak (dashed) boxes are below DeepFaune's threshold.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="project-dialog">
+  <h3>New project</h3>
+  <p class="muted small">DeepFaune will look at every .jpg image in the folder (including sub-folders), find the
+    animals and classify them. You can keep using the computer, close this window, or stop and continue later.</p>
+  <form class="project-form">
+    <label>Project name <input id="pj-name" placeholder="e.g. Kamera41 summer 2020" required></label>
+    <label>Image folder
+      <div class="row"><input id="pj-folder" class="grow" placeholder="e.g. Z:\2024\Fotos\Kamera07_OK">
+        <button type="button" id="pj-browse">Browse…</button></div>
+    </label>
+    <div id="pj-scan" class="muted small"></div>
+    <div id="pj-error" class="error"></div>
+    <div class="row">
+      <button id="pj-start" class="primary">Start DeepFaune</button>
+      <button formmethod="dialog" class="ghost">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="export-dialog">
+  <h3>Export</h3>
+  <div id="export-body" class="export-body"></div>
+  <div class="row"><button id="ex-open" class="primary" hidden>Open folder</button><form method="dialog"><button>Close</button></form></div>
+</dialog>
+
+<dialog id="projects-dialog">
+  <h3>Projects</h3>
+  <div id="projects-list" class="projects-list"></div>
+  <form method="dialog" class="row"><button>Close</button></form>
+</dialog>
+
+<dialog id="taxon-dialog">
+  <h3>Add a new taxon</h3>
+  <p class="muted small">Fill in as many levels as you know. Typing an existing genus or family fills the levels above it.
+    New taxa are saved in <code>output/reviews/custom_taxa.csv</code>.</p>
+  <form class="taxon-form">
+    <label>DeepFaune class <input id="tx-deepfaune_class" list="dl-deepfaune_class" required></label>
+    <label>Class <input id="tx-class" list="dl-class" placeholder="e.g. Mammalia"></label>
+    <label>Order <input id="tx-order" list="dl-order" placeholder="e.g. Rodentia"></label>
+    <label>Family <input id="tx-family" list="dl-family" placeholder="e.g. Gliridae"></label>
+    <label>Family (common) <input id="tx-family_common" placeholder="e.g. dormice"></label>
+    <label>Genus <input id="tx-genus" list="dl-genus" placeholder="e.g. Muscardinus"></label>
+    <label>Species <input id="tx-species" list="dl-species" placeholder="e.g. Muscardinus avellanarius"></label>
+    <label>Code(s) <input id="tx-codes" placeholder="e.g. Mave (several: Mave;Hasselmus)"></label>
+    <label>Common name <input id="tx-common_name" placeholder="e.g. Hazel dormouse"></label>
+    <datalist id="dl-deepfaune_class"></datalist><datalist id="dl-class"></datalist><datalist id="dl-order"></datalist>
+    <datalist id="dl-family"></datalist><datalist id="dl-genus"></datalist><datalist id="dl-species"></datalist>
+    <div id="tx-error" class="error"></div>
+    <div class="row">
+      <button id="tx-save" class="primary">Add &amp; use</button>
+      <button formmethod="dialog" class="ghost">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="help">
+  <h3>Keyboard shortcuts</h3>
+  <table>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>previous / next image in sequence</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>K</kbd> <kbd>J</kbd></td><td>previous / next sequence</td></tr>
+    <tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>verdict: correct, empty, wrong label, animal missed, unsure</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>save and go to next sequence</td></tr>
+    <tr><td><kbd>W</kbd></td><td>show / hide weak boxes</td></tr>
+    <tr><td><kbd>Del</kbd></td><td>delete / restore selected box (asks whether to delete the others of the same class)</td></tr>
+    <tr><td><kbd>A</kbd></td><td>apply the selected box's label to all boxes of the sequence</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>deselect box</td></tr>
+  </table>
+  <p class="muted small">Verdict "Correct" keeps the model's category; for "Wrong label" and "Animal missed" pick the right label. Box changes are saved together with the sequence.</p>
+  <p class="muted small">Dots in the list: <span class="dot new"></span>not looked at · <span class="dot seen"></span>looked at · <span class="dot unsaved"></span>changed but not saved · <span class="dot saved"></span>saved.<br>
+    When a sequence is saved, weak boxes you did not label (or mark as real animal) and “undefined” boxes next to an identified animal are left out of the results.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

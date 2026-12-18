@@ -26,6 +26,7 @@ species_helper: 'C:/Users/au784040/Documents_C/BirchMice/data/species_helper.csv
 
 # Optional prefix remapping if the drive letter / share has changed since the
 # file list was made, e.g. {'Z:\': '\\\\server\\share\\'}
+# NOTE: config.yaml is in git - never put an ERDA share-link ID (it is the password) in here.
 path_remap: {}
 
 # Where all outputs go (manifest, per-folder results, final tables, logs)
@@ -46,7 +47,7 @@ det_conf_floor: 0.2
 possible_animal_conf: 0.3
 bird_classification: false     # use the bird head (passerine, corvid, ...)
 classif_threshold: 0.8        # GUI default; below this a class becomes 'undefined'
-forbidden_classes: ['arctic fox', 'bear', 'bison', 'chamois', 'genet', 'ibex', 'lynx',  'marmot', 'mongoose', 'moose', 'mouflon',  'porcupine', 'reindeer', 'wolverine']         # english DeepFaune class names never to predict, e.g. ['ibex', 'chamois']
+forbidden_classes: ['arctic fox', 'bear', 'bison', 'chamois', 'genet', 'ibex', 'lynx',  'marmot', 'mongoose', 'moose', 'mouflon',  'muskrat', 'nutria','porcupine', 'reindeer', 'wolverine']         # english DeepFaune class names never to predict, e.g. ['ibex', 'chamois']
 language: 'en'
 
 # ---------------- performance ------------------------------------------------
@@ -68,3 +69,5 @@ seq_maxlag_fallback: 10       # s; DeepFaune GUI default when no sequence tag ex
 default_utc_offset_hours: null
 save_full_exif_json: true     # also keep the complete ExifTool dump per folder (gzipped)
 save_embeddings: true         # save 1024-d DINOv3 embedding per animal crop (for a later species head)
+
+drive_wait_minutes: 720

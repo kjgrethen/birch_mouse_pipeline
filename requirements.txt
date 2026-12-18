@@ -13,3 +13,4 @@ pyyaml
 hachoir               # imported by DeepFaune's fileManager
 dill                  # the MegaDetector v1000 checkpoints are pickled with dill
 setuptools<81         # yolov5 still imports pkg_resources
+flask                 # reviewer GUI (reviewer/app.py)
